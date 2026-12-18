@@ -5,6 +5,8 @@ Magento/Mage-OS instance running at `http://localhost:8090` (Luma sample data,
 ~2.000 products). Checkout is **delegated to the Magento storefront** — see
 "Checkout fallback" below.
 
+![Storefront home page with featured products from the Luma sample catalog](docs/screenshot-home.png)
+
 ## Run
 
 Requires Node.js 20.19+, 22.13+ or 24+.
