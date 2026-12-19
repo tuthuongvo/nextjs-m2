@@ -11,6 +11,7 @@ import {
   requireJsonBody,
   unsupportedMediaType,
 } from "@/lib/request-guard";
+import { forwardSessionCookies, setCustomerCookie } from "@/lib/session-cookies";
 import {
   bump,
   checkLimit,
@@ -18,34 +19,6 @@ import {
   retryAfterSec,
   unbump,
 } from "@/lib/rate-limit";
-
-const FORWARDED_COOKIES = new Set(["PHPSESSID", "private_content_version"]);
-
-function setJarCookies(req: NextRequest, out: NextResponse, jar: Map<string, string>) {
-  const secure = req.nextUrl.protocol === "https:" ? "; Secure" : "";
-  for (const [name, value] of jar.entries()) {
-    if (!FORWARDED_COOKIES.has(name)) continue;
-    const httpOnly = name === "PHPSESSID" ? "; HttpOnly" : "";
-    out.headers.append(
-      "Set-Cookie",
-      `${name}=${value}; Path=/; SameSite=Lax${httpOnly}${secure}`
-    );
-  }
-}
-
-/** Display-only customer info, readable by client JS (no secrets). */
-function customerCookie(
-  customer: { firstname?: string; fullname?: string },
-  secure: boolean
-) {
-  const payload = Buffer.from(
-    JSON.stringify({
-      firstname: customer.firstname ?? "",
-      fullname: customer.fullname ?? "",
-    })
-  ).toString("base64url");
-  return `m2_customer=${payload}; Path=/; SameSite=Lax${secure ? "; Secure" : ""}`;
-}
 
 export async function POST(req: NextRequest) {
   if (!originAllowed(req)) return forbiddenOrigin();
@@ -132,11 +105,8 @@ export async function POST(req: NextRequest) {
     const out = NextResponse.json({
       customer: { firstname: customer.firstname, fullname: customer.fullname },
     });
-    setJarCookies(req, out, jar);
-    out.headers.append(
-      "Set-Cookie",
-      customerCookie(customer, req.nextUrl.protocol === "https:")
-    );
+    forwardSessionCookies(req, out, jar);
+    setCustomerCookie(req, out, customer);
     return out;
   } catch {
     unbump(emailKey);

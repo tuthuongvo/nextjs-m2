@@ -1,47 +1,79 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense } from "react";
-import { useCart } from "@/lib/cart";
+import { Suspense, useState } from "react";
 import { AuthNav } from "@/components/auth-nav";
+import { CloseIcon, MenuIcon } from "@/components/icons";
+import { MiniCart } from "@/components/mini-cart";
+import { NAV_LINKS } from "@/components/nav-links";
 
 export function SiteHeader() {
-  const { count } = useCart();
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-        <Link href="/" className="text-lg font-bold tracking-tight">
-          M2<span className="text-orange-600">Store</span>
+    <header
+      className="sticky top-0 z-40 border-b border-line bg-white"
+      onKeyDown={(e) => e.key === "Escape" && close()}
+    >
+      <div className="container-page flex h-16 items-center gap-2 md:gap-10">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+          aria-label={open ? "Close menu" : "Open menu"}
+          onClick={() => setOpen((o) => !o)}
+          className="-ml-2.5 flex size-11 items-center justify-center md:hidden"
+        >
+          {open ? <CloseIcon /> : <MenuIcon />}
+        </button>
+
+        <Link
+          href="/"
+          onClick={close}
+          className="font-display text-xl font-extrabold tracking-tight"
+        >
+          M2<span className="text-accent">Store</span>
         </Link>
-        <nav className="flex items-center gap-6 text-sm">
+
+        <nav aria-label="Main" className="hidden gap-8 md:flex">
+          {NAV_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className="flex h-16 items-center border-b-2 border-transparent pt-0.5 font-medium transition-colors hover:border-accent"
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-1 md:gap-3">
           <Suspense fallback={null}>
             <AuthNav />
           </Suspense>
-          <Link href="/" className="hover:text-orange-600">
-            Home
-          </Link>
-          <Link href="/category/what-is-new" className="hover:text-orange-600">
-            What&apos;s New
-          </Link>
-          <Link href="/category/women" className="hover:text-orange-600">
-            Women
-          </Link>
-          <Link href="/category/men" className="hover:text-orange-600">
-            Men
-          </Link>
-          <Link
-            href="/cart"
-            className="relative rounded-md bg-orange-600 px-3 py-1.5 font-medium text-white hover:bg-orange-700"
-          >
-            Cart
-            {count > 0 && (
-              <span className="absolute -right-2 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-zinc-900 px-1 text-xs text-white">
-                {count}
-              </span>
-            )}
-          </Link>
-        </nav>
+          <MiniCart onOpen={close} />
+        </div>
       </div>
+
+      {open && (
+        <nav
+          id="mobile-menu"
+          aria-label="Main"
+          className="container-page border-t border-line py-2 md:hidden"
+        >
+          {NAV_LINKS.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              onClick={close}
+              className="flex min-h-14 items-center font-display text-2xl font-bold"
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

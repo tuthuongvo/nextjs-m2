@@ -28,6 +28,8 @@ export type Product = {
 export type ConfigurableOptionValue = {
   uid: string;
   label: string;
+  /** Hex color for color swatches, plain text otherwise */
+  swatch_data?: { value?: string | null } | null;
 };
 
 export type ConfigurableOption = {
@@ -41,6 +43,27 @@ export type ProductDetail = Product & {
   description?: { html: string } | null;
   short_description?: { html: string } | null;
   configurable_options?: ConfigurableOption[] | null;
+  media_gallery?: { url: string; disabled?: boolean }[] | null;
+  categories?: ProductCategory[] | null;
+  upsell_products?: Product[] | null;
+  variants?:
+    | {
+        attributes: { uid: string }[];
+        product: { stock_status: string; media_gallery: { url: string }[] };
+      }[]
+    | null;
+};
+
+export type ProductCategory = {
+  name: string;
+  url_key: string;
+  level: number;
+  breadcrumbs?: CategoryBreadcrumb[] | null;
+};
+
+export type CategoryBreadcrumb = {
+  category_name: string;
+  category_url_key: string;
 };
 
 /** uid looks like base64("configurable/{attribute_id}/{value_index}") */
@@ -78,7 +101,7 @@ async function graphql<T>(
   return json.data as T;
 }
 
-const PRODUCT_FIELDS = `
+export const PRODUCT_FIELDS = `
   id
   sku
   name
@@ -102,8 +125,16 @@ export type CategoryNode = {
   name: string;
   url_key: string | null;
   level: number;
+  product_count?: number;
+  breadcrumbs?: CategoryBreadcrumb[] | null;
   children?: CategoryNode[];
 };
+
+/** Deepest categories under a node that actually hold products. */
+export function leafCategories(node: CategoryNode): CategoryNode[] {
+  if (!node.children?.length) return node.product_count ? [node] : [];
+  return node.children.flatMap(leafCategories);
+}
 
 /** All uids of a category node and its descendants (products live in leaves). */
 export function categoryAndDescendantUids(node: CategoryNode): string[] {
@@ -119,21 +150,25 @@ const CATEGORY_TREE_FIELDS = `
   name
   url_key
   level
+  product_count
   children {
     uid
     name
     url_key
     level
+    product_count
     children {
       uid
       name
       url_key
       level
+      product_count
       children {
         uid
         name
         url_key
         level
+        product_count
       }
     }
   }
@@ -190,6 +225,29 @@ export async function getProducts(opts: {
   return data.products;
 }
 
+/** The first `perCategory` products of each category, in one request. */
+export async function getFirstProducts(uids: string[], perCategory: number) {
+  if (uids.length === 0) return [];
+  const data = await graphql<Record<string, { items: Product[] }>>(
+    `
+    query FirstProducts(${uids.map((_, i) => `$u${i}: String`).join(", ")}, $pageSize: Int) {
+      ${uids
+        .map(
+          (_, i) => `c${i}: products(filter: { category_uid: { eq: $u${i} } }, pageSize: $pageSize) {
+        items { ${PRODUCT_FIELDS} }
+      }`
+        )
+        .join("\n")}
+    }
+  `,
+    {
+      ...Object.fromEntries(uids.map((uid, i) => [`u${i}`, uid])),
+      pageSize: perCategory,
+    }
+  );
+  return uids.map((_, i) => data[`c${i}`].items);
+}
+
 export async function getCategoryByUrlKey(urlKey: string) {
   const data = await graphql<{
     categories: { items: CategoryNode[] };
@@ -199,6 +257,7 @@ export async function getCategoryByUrlKey(urlKey: string) {
       categories(filters: { url_key: { eq: $urlKey } }) {
         items {
           ${CATEGORY_TREE_FIELDS}
+          breadcrumbs { category_name category_url_key }
         }
       }
     }
@@ -217,6 +276,14 @@ export async function getProductByUrlKey(urlKey: string) {
           ${PRODUCT_FIELDS}
           description { html }
           short_description { html }
+          media_gallery { url disabled }
+          categories {
+            name
+            url_key
+            level
+            breadcrumbs { category_name category_url_key }
+          }
+          upsell_products { ${PRODUCT_FIELDS} }
           ... on ConfigurableProduct {
             configurable_options {
               attribute_code
@@ -227,6 +294,10 @@ export async function getProductByUrlKey(urlKey: string) {
                 label
                 swatch_data { value }
               }
+            }
+            variants {
+              attributes { uid }
+              product { stock_status media_gallery { url } }
             }
           }
         }

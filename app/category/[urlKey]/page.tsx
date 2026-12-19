@@ -6,26 +6,24 @@ import {
   categoryAndDescendantUids,
   getCategoryByUrlKey,
   getProducts,
+  leafCategories,
 } from "@/lib/magento";
-import { ProductCard } from "@/components/product-card";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { Pagination, parsePage } from "@/components/pagination";
+import { ProductGrid, ProductGridSkeleton } from "@/components/product-card";
 
 type Params = { params: Promise<{ urlKey: string }> };
 type SearchParams = { searchParams: Promise<{ page?: string }> };
 type PageProps = Params & SearchParams;
 
+const PAGE_SIZE = 12;
+
 function CategorySkeleton() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="h-8 w-48 animate-pulse rounded bg-zinc-200" />
-      <div className="mt-2 h-4 w-32 animate-pulse rounded bg-zinc-100" />
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div
-            key={i}
-            className="aspect-[3/4] animate-pulse rounded-lg bg-zinc-100"
-          />
-        ))}
-      </div>
+    <div className="container-page pt-4">
+      <div className="skeleton h-9 w-40" />
+      <div className="skeleton mb-10 mt-3 h-12 w-64" />
+      <ProductGridSkeleton count={8} />
     </div>
   );
 }
@@ -42,54 +40,72 @@ async function CategoryContent({ params, searchParams }: PageProps) {
   const { urlKey } = await params;
   const { page } = await searchParams;
   await connection();
-  const currentPage = Math.max(1, Number(page) || 1);
+  const currentPage = parsePage(page);
 
   const category = await getCategoryByUrlKey(urlKey);
   if (!category) notFound();
 
   const products = await getProducts({
     categoryUids: categoryAndDescendantUids(category),
-    pageSize: 12,
+    pageSize: PAGE_SIZE,
     currentPage,
   });
   const totalPages = products.page_info?.total_pages ?? 1;
+  const subcategories = (category.children ?? []).filter(
+    (c) => leafCategories(c).length > 0
+  );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-2xl font-bold">{category.name}</h1>
-      <p className="mt-1 text-sm text-zinc-500">
-        {products.total_count} products
-      </p>
-
-      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-        {products.items.map((p) => (
-          <ProductCard key={p.id} product={p} />
-        ))}
+    <div className="container-page pt-4">
+      <Breadcrumbs
+        items={(category.breadcrumbs ?? []).map((b) => ({
+          href: `/category/${b.category_url_key}`,
+          label: b.category_name,
+        }))}
+        current={category.name}
+      />
+      <div className="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h1 className="text-4xl font-extrabold tracking-tight md:text-5xl">
+          {category.name}
+        </h1>
+        <p className="text-muted">
+          {products.total_count}{" "}
+          {products.total_count === 1 ? "product" : "products"}
+        </p>
       </div>
 
-      {totalPages > 1 && (
-        <nav className="mt-8 flex items-center justify-center gap-2 text-sm">
-          {currentPage > 1 && (
-            <Link
-              href={`/category/${urlKey}?page=${currentPage - 1}`}
-              className="rounded border border-zinc-300 px-3 py-1 hover:bg-zinc-50"
-            >
-              ← Prev
-            </Link>
-          )}
-          <span className="px-2 text-zinc-500">
-            Page {currentPage} / {totalPages}
-          </span>
-          {currentPage < totalPages && (
-            <Link
-              href={`/category/${urlKey}?page=${currentPage + 1}`}
-              className="rounded border border-zinc-300 px-3 py-1 hover:bg-zinc-50"
-            >
-              Next →
-            </Link>
-          )}
+      {subcategories.length > 0 && (
+        <nav aria-label="Subcategories" className="mt-6">
+          <ul className="flex flex-wrap gap-2">
+            {subcategories.map((c) => (
+              <li key={c.uid}>
+                <Link href={`/category/${c.url_key}`} className="chip">
+                  {c.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </nav>
       )}
+
+      <div className="mt-10">
+        {products.items.length > 0 ? (
+          <ProductGrid products={products.items} />
+        ) : (
+          <div className="bg-surface px-6 py-16 text-center">
+            <p className="text-lg font-medium">No products here yet.</p>
+            <Link href="/" className="btn btn-primary mt-6">
+              Browse the store
+            </Link>
+          </div>
+        )}
+      </div>
+
+      <Pagination
+        basePath={`/category/${urlKey}`}
+        current={currentPage}
+        total={totalPages}
+      />
     </div>
   );
 }

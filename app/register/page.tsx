@@ -1,11 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AuthShell, Field, FormError } from "@/components/auth-form";
+import { SignedOutOnly } from "@/components/signed-in";
 
 export default function RegisterPage() {
-  const router = useRouter();
+  return (
+    <SignedOutOnly>
+      <RegisterForm />
+    </SignedOutOnly>
+  );
+}
+
+function RegisterForm() {
   const [form, setForm] = useState({
     firstname: "",
     lastname: "",
@@ -14,6 +22,7 @@ export default function RegisterPage() {
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
 
   function set(field: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -35,7 +44,7 @@ export default function RegisterPage() {
         setError(data.error ?? "Registration failed");
         return;
       }
-      router.push("/login");
+      setDone(true);
     } catch {
       setError("Network error");
     } finally {
@@ -43,55 +52,69 @@ export default function RegisterPage() {
     }
   }
 
-  const field =
-    "rounded-md border border-zinc-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none";
-
-  return (
-    <div className="mx-auto max-w-sm px-4 py-16">
-      <h1 className="text-2xl font-bold">Create Account</h1>
-
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            First name
-            <input required value={form.firstname} onChange={set("firstname")} className={field} />
-          </label>
-          <label className="flex flex-col gap-1 text-sm">
-            Last name
-            <input required value={form.lastname} onChange={set("lastname")} className={field} />
-          </label>
-        </div>
-        <label className="flex flex-col gap-1 text-sm">
-          Email
-          <input type="email" required value={form.email} onChange={set("email")} className={field} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Password (min 8 chars)
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={form.password}
-            onChange={set("password")}
-            className={field}
-          />
-        </label>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button
-          type="submit"
-          disabled={loading}
-          className="rounded-md bg-orange-600 px-4 py-2 font-medium text-white hover:bg-orange-700 disabled:opacity-50"
-        >
-          {loading ? "Creating…" : "Create Account"}
-        </button>
-      </form>
-
-      <p className="mt-6 text-sm text-zinc-500">
-        Already have an account?{" "}
-        <Link href="/login" className="text-orange-600 hover:underline">
+  if (done) {
+    return (
+      <AuthShell title="Account created" intro="You can sign in now.">
+        <Link href="/login" className="btn btn-primary mt-8">
           Sign in
         </Link>
-      </p>
-    </div>
+      </AuthShell>
+    );
+  }
+
+  return (
+    <AuthShell
+      title="Create an account"
+      intro={
+        <>
+          Already have one?{" "}
+          <Link href="/login" className="text-link font-medium text-ink">
+            Sign in
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
+        <FormError>{error}</FormError>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field
+            label="First name"
+            autoComplete="given-name"
+            required
+            value={form.firstname}
+            onChange={set("firstname")}
+          />
+          <Field
+            label="Last name"
+            autoComplete="family-name"
+            required
+            value={form.lastname}
+            onChange={set("lastname")}
+          />
+        </div>
+        <Field
+          label="Email"
+          type="email"
+          autoComplete="email"
+          required
+          value={form.email}
+          onChange={set("email")}
+        />
+        <Field
+          label="Password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 8 characters, mixing three of: lowercase, uppercase, numbers, symbols."
+          required
+          minLength={8}
+          maxLength={128}
+          value={form.password}
+          onChange={set("password")}
+        />
+        <button type="submit" disabled={loading} className="btn btn-primary mt-1">
+          {loading ? "Creating account…" : "Create account"}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

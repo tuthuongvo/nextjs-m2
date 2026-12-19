@@ -55,9 +55,11 @@ Browser ──► Next.js :3000 ──GraphQL──► Magento :8090
 
 The Next.js cart lives in `localStorage`, invisible to Magento. To check out:
 
-1. `POST /api/checkout` opens a Magento guest session server-side
+1. `POST /api/checkout` opens or resumes the Magento session server-side
    (`GET /checkout/cart/` to obtain `PHPSESSID` + session `form_key`).
-2. Each item is added via Magento's own storefront controller
+2. If the Magento cart already holds exactly these items, it is used as is.
+   Otherwise it is **emptied and refilled**, so going back and checking out
+   again never doubles quantities or brings back removed items. Each item is added via Magento's own storefront controller
    `POST /checkout/cart/add/product/{entity_id}/` with `form_key`, `qty`, and
    `super_attribute[{attribute_id}]={value_index}` for configurable products.
    (The GraphQL configurable `uid` is base64 `configurable/{attrId}/{valueIdx}`
@@ -77,6 +79,11 @@ The Next.js cart lives in `localStorage`, invisible to Magento. To check out:
 | `/category/[urlKey]` | Category listing, paginated |
 | `/product/[urlKey]` | PDP with configurable options (color/size) |
 | `/cart` | Cart review → checkout via Magento |
+| `/account` | Overview (all `/account` pages need sign-in) |
+| `/account/orders`, `/account/orders/[number]` | Order history and details, buy again |
+| `/account/addresses` | Add, edit and delete addresses |
+| `/account/wishlist`, `/reviews`, `/downloads`, `/payment-methods` | The rest of the Magento account menu |
+| `/account/details` | Name, email, password, newsletter |
 
 ## Rate limiting & abuse protection
 

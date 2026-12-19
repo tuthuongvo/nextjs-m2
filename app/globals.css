@@ -1,26 +1,218 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-ink: #17191c;
+  --color-ink-soft: #34383d;
+  --color-muted: #5c6066;
+  --color-line: #e3e2de;
+  --color-field: #85888d;
+  --color-surface: #f4f3f0;
+  --color-accent: #c2410c;
+  --color-danger: #b42318;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), var(--font-geist-sans), sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff;
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+    word-spacing: 0.06em;
+  }
+
+  /* Keep the page still behind an open drawer */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .container-page {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 80rem;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 3rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.25rem;
+    padding-inline: 1.5rem;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color 150ms,
+      border-color 150ms;
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .btn-primary {
+    background: var(--color-ink);
+    color: #fff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-ink-soft);
+  }
+
+  .btn-outline {
+    border: 1px solid var(--color-ink);
+  }
+
+  .btn-outline:hover:not(:disabled) {
+    background: var(--color-surface);
+  }
+
+  .chip {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    border: 1px solid var(--color-line);
+    border-radius: 0.25rem;
+    padding-inline: 1rem;
+    font-size: 0.875rem;
+    transition: border-color 150ms;
+  }
+
+  .chip:hover {
+    border-color: var(--color-ink);
+  }
+
+  .text-link {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .text-link:hover {
+    color: var(--color-accent);
+  }
+
+  .field {
+    min-height: 3rem;
+    width: 100%;
+    border: 1px solid var(--color-field);
+    border-radius: 0.25rem;
+    background: #fff;
+    padding-inline: 0.875rem;
+    font-size: 1rem;
+  }
+
+  /* Product photos are shot on white: multiply drops them onto the surface */
+  .product-photo {
+    object-fit: cover;
+    height: 100%;
+    width: 100%;
+    mix-blend-mode: multiply;
+  }
+
+  .drawer {
+    position: fixed;
+    inset: 0 0 0 auto;
+    margin: 0;
+    height: 100dvh;
+    max-height: none;
+    width: min(100vw, 26rem);
+    max-width: none;
+    background: #fff;
+    color: inherit;
+    translate: 100% 0;
+    transition:
+      translate 220ms ease-out,
+      display 220ms allow-discrete,
+      overlay 220ms allow-discrete;
+  }
+
+  .drawer::backdrop {
+    background: rgb(23 25 28 / 0);
+    transition:
+      background-color 220ms,
+      display 220ms allow-discrete,
+      overlay 220ms allow-discrete;
+  }
+
+  .drawer[open] {
+    translate: 0 0;
+  }
+
+  .drawer[open]::backdrop {
+    background: rgb(23 25 28 / 0.45);
+  }
+
+  @starting-style {
+    .drawer[open] {
+      translate: 100% 0;
+    }
+
+    .drawer[open]::backdrop {
+      background: rgb(23 25 28 / 0);
+    }
+  }
+
+  .skeleton {
+    background: var(--color-surface);
+    animation: skeleton 1.6s ease-in-out infinite;
+  }
+
+  .rich-text {
+    max-width: 65ch;
+    line-height: 1.65;
+    color: var(--color-ink-soft);
+  }
+
+  .rich-text > * + * {
+    margin-top: 0.75rem;
+  }
+
+  .rich-text ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+}
+
+@keyframes skeleton {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }

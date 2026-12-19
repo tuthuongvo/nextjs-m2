@@ -28,6 +28,8 @@ export type CartItem = {
 
 type CartContextValue = {
   items: CartItem[];
+  /** False until the saved cart has been read from localStorage */
+  hydrated: boolean;
   count: number;
   subtotal: number;
   currency: string;
@@ -136,8 +138,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const count = items.reduce((n, i) => n + i.qty, 0);
     const subtotal = items.reduce((n, i) => n + i.qty * i.price.value, 0);
     const currency = items[0]?.price.currency ?? "USD";
-    return { items, count, subtotal, currency, addItem, updateQty, removeItem, clear };
-  }, [items, addItem, updateQty, removeItem, clear]);
+    return { items, hydrated, count, subtotal, currency, addItem, updateQty, removeItem, clear };
+  }, [items, hydrated, addItem, updateQty, removeItem, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }
