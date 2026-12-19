@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AuthShell, Field, FormError } from "@/components/auth-form";
 import { SignedOutOnly } from "@/components/signed-in";
+import { allowCartRestore } from "@/lib/cart";
 import { customerChanged } from "@/lib/customer";
 
 export default function LoginPage() {
@@ -38,6 +39,7 @@ function LoginForm() {
         return;
       }
       setPassword("");
+      allowCartRestore();
       customerChanged();
       // Only pages of this store, so the link can't be used to redirect elsewhere
       const next =

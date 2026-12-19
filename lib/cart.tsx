@@ -43,6 +43,35 @@ const CartContext = createContext<CartContextValue | null>(null);
 
 const STORAGE_KEY = "m2-cart";
 
+/**
+ * Set while the customer's last change was removing something. An empty cart is
+ * normally refilled from the Magento session, which still holds the items after
+ * a trip to checkout; this keeps items the customer removed from coming back.
+ */
+const REMOVED_KEY = "m2-cart-removed";
+
+function setRemovedByCustomer(removed: boolean) {
+  try {
+    if (removed) localStorage.setItem(REMOVED_KEY, "1");
+    else localStorage.removeItem(REMOVED_KEY);
+  } catch {
+    // storage unavailable: the cart just isn't remembered
+  }
+}
+
+function wasRemovedByCustomer() {
+  try {
+    return localStorage.getItem(REMOVED_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Signing in switches to another Magento cart, which may be restored again. */
+export function allowCartRestore() {
+  setRemovedByCustomer(false);
+}
+
 /** Uniquely identify a line: product id + selected options */
 function lineKey(item: CartItem): string {
   const opts = item.superAttribute
@@ -70,12 +99,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Restore cart from the Magento guest session (PHPSESSID cookie) when the
-  // local cart is empty — e.g. after returning from Magento checkout.
+  // local cart is empty — e.g. after returning from Magento checkout — unless
+  // the customer emptied it.
   const restoreFromMagento = useCallback(() => {
+    if (wasRemovedByCustomer()) return;
     fetch("/api/cart")
       .then((r) => r.json())
       .then((data) => {
-        if (Array.isArray(data.items) && data.items.length > 0) {
+        if (
+          Array.isArray(data.items) &&
+          data.items.length > 0 &&
+          !wasRemovedByCustomer()
+        ) {
           setItems((prev) => (prev.length === 0 ? data.items : prev));
         }
       })
@@ -106,6 +141,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addItem = useCallback((item: Omit<CartItem, "qty"> & { qty?: number }) => {
     const qty = item.qty ?? 1;
+    setRemovedByCustomer(false);
     setItems((prev) => {
       const key = lineKey(item as CartItem);
       const idx = prev.findIndex((i) => lineKey(i) === key);
@@ -120,6 +156,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const updateQty = useCallback((line: CartItem, qty: number) => {
     const key = lineKey(line);
+    if (qty <= 0) setRemovedByCustomer(true);
     setItems((prev) =>
       qty <= 0
         ? prev.filter((i) => lineKey(i) !== key)
@@ -129,10 +166,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const removeItem = useCallback((line: CartItem) => {
     const key = lineKey(line);
+    setRemovedByCustomer(true);
     setItems((prev) => prev.filter((i) => lineKey(i) !== key));
   }, []);
 
-  const clear = useCallback(() => setItems([]), []);
+  // The items moved to Magento for checkout, so they may come back
+  const clear = useCallback(() => {
+    setRemovedByCustomer(false);
+    setItems([]);
+  }, []);
 
   const value = useMemo<CartContextValue>(() => {
     const count = items.reduce((n, i) => n + i.qty, 0);
