@@ -86,6 +86,12 @@ function LoginForm() {
         <button type="submit" disabled={loading} className="btn btn-primary mt-1">
           {loading ? "Signing in…" : "Sign in"}
         </button>
+        <Link
+          href="/forgot-password"
+          className="text-link flex min-h-11 items-center self-start text-sm"
+        >
+          Forgot your password?
+        </Link>
       </form>
     </AuthShell>
   );

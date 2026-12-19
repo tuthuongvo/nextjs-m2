@@ -51,6 +51,24 @@ Browser ──► Next.js :3000 ──GraphQL──► Magento :8090
   `PHPSESSID`/`m2_customer`.
 - Registration uses the GraphQL `createCustomerV2` mutation (anonymous).
 
+### Password reset
+
+`/forgot-password` asks Magento to email a reset link, and `/reset-password`
+sets the new password. Magento needs two things for this to work:
+
+1. **Working outgoing email.** Without it the page still says "Check your
+   email", on purpose: it never reveals which addresses have an account. The
+   server log shows `Magento couldn't send a password reset email`.
+2. **A link that points here.** The default email links to the Luma page. In
+   the Magento admin, create a template from "Forgot Password" under
+   *Marketing > Email Templates*, replace the button's `href` with the line
+   below, and select the template under *Stores > Configuration > Customers >
+   Customer Configuration > Password Options*.
+
+```
+https://YOUR-STOREFRONT/reset-password?token={{var customer.rp_token}}
+```
+
 ## Checkout fallback
 
 The Next.js cart lives in `localStorage`, invisible to Magento. To check out:
